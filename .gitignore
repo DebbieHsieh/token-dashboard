@@ -6,3 +6,5 @@ app/TokenDashboard
 .DS_Store
 __pycache__/
 .claude/
+dist/
+demo/demo.html

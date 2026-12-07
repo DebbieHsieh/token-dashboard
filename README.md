@@ -1,52 +1,72 @@
-# Token 用量面板
+# Token Dashboard
 
-Mac 選單列小工具，一眼看 Claude 與 Antigravity 的方案上限剩多少，點開看完整的 token 用量面板。全部讀本機資料，不上傳。
+[繁體中文](README.zh-TW.md)
 
-## 功能
-- **選單列**：常駐顯示 `C 75%  G 57%`（Claude、Antigravity Gemini 的 5 小時限制剩餘），剩 20% 以下變橘色。點開看四組上限（5 小時、每週）與重置倒數。
-- **完整面板**：每日 token 長條圖、依模型、token 組成、用量最多的對話；可切 7 天、30 天、全部。
-- **更新**：開啟時與每 15 分鐘自動更新；選單、⌘R、面板上的「↻ 重新整理」可手動更新。
-- **登入時自動開啟**：選單裡可開關。
+A small Mac menu bar app that shows how much of your **Claude** and **Google Antigravity** plan limits you have left, plus a full dashboard of your token usage. Everything is read on your own Mac. Nothing is uploaded.
 
-## 資料來源
-| 資料 | 來源 |
+![Token Dashboard (demo data)](docs/screenshot.png)
+
+> The interface is in Traditional Chinese. The screenshot uses demo data.
+
+## Features
+- **Menu bar**: always shows `C 66%  G 53%`, the share of the 5-hour limit left for Claude and Antigravity's Gemini models. It turns orange at 20% or less. Click it to see all limits (5-hour and weekly) with reset countdowns.
+- **Full dashboard**: daily token chart, usage by model, token mix (input, cache, output, thinking) and your heaviest conversations. Filter by 7 days, 30 days or all time, and by tool.
+- **Refresh**: on launch and every 15 minutes, or any time from the menu, ⌘R or the refresh button.
+- **Open at login**: toggle it from the menu.
+
+## Install
+1. Download `TokenDashboard-v…-macOS.zip` from the [latest release](../../releases/latest) and unzip it.
+2. Drag **Token 用量面板.app** into your Applications folder.
+3. **First launch**: the app is not signed with an Apple Developer ID, so macOS blocks it the first time.
+   - Double-click the app, then click **Done** on the warning.
+   - Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the Token 用量面板 message, then confirm.
+   - You only need to do this once.
+4. Install the official command line tools it reads limits from (see Requirements), then click **重新整理** (Refresh).
+
+## Requirements
+- macOS 13 or later, Apple silicon or Intel
+- Xcode Command Line Tools for `python3` (macOS offers to install them the first time if they are missing), or run `xcode-select --install`
+- [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), signed in with your Claude account, for Claude limits
+- [Antigravity CLI](https://antigravity.google/docs/cli/install) (`agy`), signed in, for Antigravity limits
+
+Either tool is optional. Without it, that tool's limits are simply not shown.
+
+## Where the data comes from
+| Data | Source |
 |---|---|
-| Claude token 用量 | Claude Code 對話紀錄 `~/.claude/projects` |
-| Antigravity token 用量 | `~/.gemini/antigravity/conversations/*.db`（protobuf 自行解讀，Antigravity 更新後可能失效） |
-| Claude 方案上限 | 官方命令列工具 `claude -p /usage`（本機指令，不花 token） |
-| Antigravity 方案上限 | 官方命令列工具 `agy -p /usage`（不呼叫模型） |
+| Claude token usage | Claude Code transcripts in `~/.claude/projects` |
+| Antigravity token usage | `~/.gemini/antigravity/conversations/*.db` (decoded by this project, see Notes) |
+| Claude plan limits | `claude -p /usage` from the official CLI (a local command, uses no tokens) |
+| Antigravity plan limits | `agy -p /usage` from the official CLI (does not call a model) |
 
-不讀取任何金鑰或登入憑證，也不直接呼叫 Anthropic 或 Google 的 API。
+The app never reads keys or login credentials and never calls the Anthropic or Google APIs directly.
 
-## 注意事項
-- **非官方工具**：與 Anthropic、Google 無關，也未經其認可。
-- **Antigravity 用量為自行解讀**：對話資料庫不是公開格式，Antigravity 更新後這部分可能失效；方案上限則來自官方 `agy` 工具，較穩定。
-- **只計算本機紀錄**：claude.ai 網頁版與 Claude 桌面版一般聊天不會在本機留下 token 紀錄，不包含在內。
-- 請勿把 Antigravity 或 Claude 的登入憑證拿到第三方工具使用，這違反兩家的服務條款。本專案刻意不這麼做。
+## Notes
+- **Unofficial**: not affiliated with or endorsed by Anthropic or Google.
+- **Antigravity usage is reverse engineered**: its conversation database is not a public format, so that part may break when Antigravity updates. Plan limits come from the official `agy` tool and are more stable.
+- **Local records only**: chats on claude.ai or in the Claude desktop app's chat leave no token records on your Mac, so they are not counted.
+- Please do not use your Antigravity or Claude login credentials in third-party tools. It breaks both services' terms. This project deliberately does not.
 
-## 需求
-- macOS 13 以上、Xcode Command Line Tools（`swiftc`）
-- [Claude Code](https://claude.ai/install.sh) 命令列工具（已登入 Claude 帳號）
-- [Antigravity CLI](https://antigravity.google/docs/cli/install)（`agy`）
-
-## 編譯與安裝
+## Build from source
 ```bash
-bash build.sh
+bash build.sh          # build and install to ~/Applications
+bash build.sh --zip    # also create dist/TokenDashboard-v<version>-macOS.zip
 ```
-會安裝到 `~/Applications/Token 用量面板.app`。產生的面板與上限資料在 `~/Library/Application Support/TokenDashboard/`。
+Generated dashboards and limit files go to `~/Library/Application Support/TokenDashboard/`.
 
-只想產生網頁面板（不用 App）：
+Web dashboard only, no app:
 ```bash
-python3 build_dashboard.py            # 產生後用瀏覽器打開
-python3 build_dashboard.py --no-agy   # 不查 Antigravity 配額
-python3 build_dashboard.py --no-claude  # 不查 Claude 上限
+python3 build_dashboard.py              # build and open in your browser
+python3 build_dashboard.py --no-agy     # skip Antigravity limits
+python3 build_dashboard.py --no-claude  # skip Claude limits
 ```
 
-## 檔案
-- `app/TokenDashboard.swift`：選單列與視窗（Swift ＋ WKWebView）
-- `build_dashboard.py`：讀取用量與上限，產生面板
-- `dashboard_template.html`：面板版面
-- `build.sh`：編譯、產生圖示、安裝
+## Files
+- `app/TokenDashboard.swift`: menu bar item and dashboard window (Swift and WKWebView)
+- `build_dashboard.py`: reads usage and limits, builds the dashboard
+- `dashboard_template.html`: dashboard layout
+- `build.sh`: compiles a universal binary, makes the icon, installs and zips
+- `demo/make_demo.py`: builds a demo dashboard with fake data for screenshots
 
-## 授權
+## License
 [MIT](LICENSE)

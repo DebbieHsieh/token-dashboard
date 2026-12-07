@@ -18,6 +18,12 @@ Mac 選單列小工具，一眼看 Claude 與 Antigravity 的方案上限剩多�
 
 不讀取任何金鑰或登入憑證，也不直接呼叫 Anthropic 或 Google 的 API。
 
+## 注意事項
+- **非官方工具**：與 Anthropic、Google 無關，也未經其認可。
+- **Antigravity 用量為自行解讀**：對話資料庫不是公開格式，Antigravity 更新後這部分可能失效；方案上限則來自官方 `agy` 工具，較穩定。
+- **只計算本機紀錄**：claude.ai 網頁版與 Claude 桌面版一般聊天不會在本機留下 token 紀錄，不包含在內。
+- 請勿把 Antigravity 或 Claude 的登入憑證拿到第三方工具使用，這違反兩家的服務條款。本專案刻意不這麼做。
+
 ## 需求
 - macOS 13 以上、Xcode Command Line Tools（`swiftc`）
 - [Claude Code](https://claude.ai/install.sh) 命令列工具（已登入 Claude 帳號）
@@ -41,3 +47,6 @@ python3 build_dashboard.py --no-claude  # 不查 Claude 上限
 - `build_dashboard.py`：讀取用量與上限，產生面板
 - `dashboard_template.html`：面板版面
 - `build.sh`：編譯、產生圖示、安裝
+
+## 授權
+[MIT](LICENSE)

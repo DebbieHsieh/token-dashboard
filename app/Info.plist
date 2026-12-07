@@ -9,7 +9,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>local.debbie.token-dashboard</string>
+	<string>local.token-dashboard</string>
 	<key>CFBundleName</key>
 	<string>Token 用量面板</string>
 	<key>CFBundlePackageType</key>

@@ -132,14 +132,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let (c, cLow) = left(claude), (g, gLow) = left(gemini)
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         let text = NSMutableAttributedString()
-        func add(_ s: String, warn: Bool = false, dim: Bool = false) {
-            var attrs: [NSAttributedString.Key: Any] = [.font: font]
+        // 文字用選單列預設顏色（跟著桌布與深淺色自動變白或黑），只有快用完時改橘色
+        let labelFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        func add(_ s: String, warn: Bool = false, label: Bool = false) {
+            var attrs: [NSAttributedString.Key: Any] = [.font: label ? labelFont : font]
             if warn { attrs[.foregroundColor] = NSColor.systemOrange }
-            if dim { attrs[.foregroundColor] = NSColor.secondaryLabelColor }
             text.append(NSAttributedString(string: s, attributes: attrs))
         }
-        add("C ", dim: true); add(c, warn: cLow); add("  G ", dim: true); add(g, warn: gLow)
-        if running { add("  ↻", dim: true) }
+        add("C ", label: true); add(c, warn: cLow); add("  G ", label: true); add(g, warn: gLow)
+        if running { add("  ↻", label: true) }
         button.attributedTitle = text
         button.toolTip = "5 小時限制剩餘：C = Claude，G = Antigravity Gemini"
     }

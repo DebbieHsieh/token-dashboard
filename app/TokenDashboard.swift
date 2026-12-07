@@ -68,10 +68,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let claude = Limits.claude(dataDir)
         let gemini = Limits.antigravity(dataDir).first { $0.title.contains("Gemini") }
         func remain(_ g: LimitGroup?, _ name: String) -> Int? {
-            g?.rows.first(where: { $0.name == name }).map { 100 - Limits.effectiveUsed($0) }
+            g?.rows.first(where: { $0.window == name }).map { 100 - Limits.effectiveUsed($0) }
         }
         func left(_ g: LimitGroup?) -> (String, Bool) {
-            let names = barMode == "weekly" ? ["每週上限"] : barMode == "both" ? ["5 小時限制", "每週上限"] : ["5 小時限制"]
+            let names = barMode == "weekly" ? ["weekly"] : barMode == "both" ? ["5h", "weekly"] : ["5h"]
             let vals = names.map { remain(g, $0) }
             if vals.allSatisfy({ $0 == nil }) { return ("–", false) }
             let text = vals.map { $0.map(String.init) ?? "–" }.joined(separator: "/") + "%"
@@ -90,37 +90,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         add("C ", label: true); add(c, warn: cLow); add("  G ", label: true); add(g, warn: gLow)
         if running { add("  ↻", label: true) }
         button.attributedTitle = text
-        let what = barMode == "weekly" ? "本週上限剩餘" : barMode == "both" ? "5 小時限制／本週上限剩餘" : "5 小時限制剩餘"
-        button.toolTip = "\(what)：C = Claude，G = Antigravity Gemini"
+        let what = barMode == "weekly" ? L("本週上限剩餘", "Weekly limit left") : barMode == "both" ? L("5 小時限制／本週上限剩餘", "5-hour / weekly limit left") : L("5 小時限制剩餘", "5-hour limit left")
+        button.toolTip = L("\(what)：C = Claude，G = Antigravity Gemini", "\(what): C = Claude, G = Antigravity Gemini")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let groups = [Limits.claude(dataDir)].compactMap { $0 } + Limits.antigravity(dataDir)
         if groups.isEmpty {
-            menu.addItem(disabled("還沒有資料，請按「重新整理」"))
+            menu.addItem(disabled(L("還沒有資料，請按「重新整理」", "No data yet. Click Refresh.")))
         }
         for (i, g) in groups.enumerated() {
             if i > 0 { menu.addItem(.separator()) }
-            menu.addItem(header(g.title))
+            menu.addItem(info(g.title, bold: true))
             for r in g.rows {
                 let used = Limits.effectiveUsed(r)
-                let reset = r.resetsAt.map { Limits.until($0) } ?? "尚未使用"
+                let reset = r.resetsAt.map { Limits.until($0) } ?? L("尚未使用", "Not used yet")
                 let warn = used >= 80 ? "  ⚠️" : ""
-                menu.addItem(disabled("\(r.name)　剩 \(100 - used)%　·　\(reset)\(warn)", mono: true))
+                menu.addItem(info(L("\(r.name)　剩 \(100 - used)%　·　\(reset)\(warn)", "\(r.name)  \(100 - used)% left  ·  \(reset)\(warn)")))
             }
         }
         menu.addItem(.separator())
         if let read = Limits.claude(dataDir).flatMap({ _ in readTime() }) {
-            menu.addItem(disabled("資料更新於 \(read)"))
+            menu.addItem(disabled(L("資料更新於 \(read)", "Updated \(read)")))
         }
-        if let err = lastError { menu.addItem(disabled("上次更新失敗：\(err.prefix(60))")) }
-        menu.addItem(item(running ? "更新中…" : "重新整理", #selector(refresh), "r", enabled: !running))
-        menu.addItem(item("打開完整面板", #selector(showWindow), "d"))
+        if let err = lastError { menu.addItem(disabled(L("上次更新失敗：", "Last refresh failed: ") + err.prefix(60))) }
+        menu.addItem(item(running ? L("更新中…", "Updating…") : L("重新整理", "Refresh"), #selector(refresh), "r", enabled: !running))
+        menu.addItem(item(L("打開完整面板", "Open Dashboard"), #selector(showWindow), "d"))
         menu.addItem(.separator())
-        let barItem = NSMenuItem(title: "選單列顯示", action: nil, keyEquivalent: "")
+        let barItem = NSMenuItem(title: L("選單列顯示", "Show in Menu Bar"), action: nil, keyEquivalent: "")
         let barMenu = NSMenu()
-        for (mode, title) in [("5h", "5 小時限制"), ("weekly", "本週上限"), ("both", "兩個都顯示")] {
+        for (mode, title) in [("5h", L("5 小時限制", "5-Hour Limit")), ("weekly", L("本週上限", "Weekly Limit")), ("both", L("兩個都顯示", "Both"))] {
             let i = item(title, #selector(setBarMode(_:)), "")
             i.representedObject = mode
             i.state = barMode == mode ? .on : .off
@@ -128,10 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         barItem.submenu = barMenu
         menu.addItem(barItem)
-        let login = item("登入時自動開啟", #selector(toggleLogin), "")
+        let login = item(L("登入時自動開啟", "Open at Login"), #selector(toggleLogin), "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
-        menu.addItem(item("結束 Token 用量面板", #selector(NSApplication.terminate(_:)), "q"))
+        menu.addItem(item(L("結束 Token 用量面板", "Quit Token Dashboard"), #selector(quit), "q"))
     }
 
     func readTime() -> String? {
@@ -142,11 +142,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         return f.string(from: d)
     }
 
-    func header(_ s: String) -> NSMenuItem {
-        let i = NSMenuItem(); i.isEnabled = false
-        i.attributedTitle = NSAttributedString(string: s, attributes: [.font: NSFont.boldSystemFont(ofSize: 12)])
+    /// 上限資訊列：用一般（非停用）項目，文字才不會被系統變灰；點了打開完整面板
+    func info(_ s: String, bold: Bool = false) -> NSMenuItem {
+        let i = NSMenuItem(title: s, action: #selector(showWindow), keyEquivalent: "")
+        i.target = self
+        let font = bold ? NSFont.boldSystemFont(ofSize: 13) : NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+        i.attributedTitle = NSAttributedString(string: s, attributes: [.font: font])
         return i
     }
+
+    // 自訂結束動作：用系統的 terminate: 時 macOS 會自動加圖示，讓選單對不齊
+    @objc func quit() { NSApp.terminate(nil) }
+
     func disabled(_ s: String, mono: Bool = false) -> NSMenuItem {
         let i = NSMenuItem(); i.isEnabled = false
         let font = mono ? NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular) : NSFont.menuFont(ofSize: 12)
@@ -169,8 +176,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             else { try SMAppService.mainApp.register() }
         } catch {
             let a = NSAlert()
-            a.messageText = "無法設定登入時自動開啟"
-            a.informativeText = "\(error.localizedDescription)\n\n可以改到「系統設定 › 一般 › 登入項目」手動加入 Token 用量面板。"
+            a.messageText = L("無法設定登入時自動開啟", "Couldn’t turn on Open at Login")
+            a.informativeText = error.localizedDescription + L("\n\n可以改到「系統設定 › 一般 › 登入項目」手動加入 Token 用量面板。", "\n\nYou can add Token Dashboard yourself in System Settings › General › Login Items.")
             NSApp.activate(ignoringOtherApps: true)
             a.runModal()
         }
@@ -195,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 860),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                          backing: .buffered, defer: false)
-        w.title = "Token 用量面板"
+        w.title = L("Token 用量面板", "Token Dashboard")
         w.minSize = NSSize(width: 420, height: 400)
         w.isReleasedWhenClosed = false
         w.delegate = self
@@ -204,10 +211,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         w.toolbar = NSToolbar(identifier: "main")
         w.toolbarStyle = .unifiedCompact
 
-        let button = NSButton(image: NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "重新整理")!,
+        let button = NSButton(image: NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: L("重新整理", "Refresh"))!,
                               target: self, action: #selector(refresh))
         button.bezelStyle = .texturedRounded
-        button.toolTip = "重新整理（⌘R）"
+        button.toolTip = L("重新整理（⌘R）", "Refresh (⌘R)")
         let sp = NSProgressIndicator()
         sp.style = .spinning; sp.controlSize = .small; sp.isDisplayedWhenStopped = false
         let accessory = NSStackView(views: [sp, button])
@@ -237,19 +244,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let main = NSMenu()
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "重新整理", action: #selector(refresh), keyEquivalent: "r")
+        appMenu.addItem(withTitle: L("重新整理", "Refresh"), action: #selector(refresh), keyEquivalent: "r")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "結束 Token 用量面板", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("結束 Token 用量面板", "Quit Token Dashboard"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         let editItem = NSMenuItem(); main.addItem(editItem)
-        let editMenu = NSMenu(title: "編輯")
-        editMenu.addItem(withTitle: "拷貝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "全選", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editMenu = NSMenu(title: L("編輯", "Edit"))
+        editMenu.addItem(withTitle: L("拷貝", "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: L("全選", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = editMenu
         let winItem = NSMenuItem(); main.addItem(winItem)
-        let winMenu = NSMenu(title: "視窗")
-        winMenu.addItem(withTitle: "關閉", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        winMenu.addItem(withTitle: "縮到最小", action: #selector(NSWindow.miniaturize(_:)), keyEquivalent: "m")
+        let winMenu = NSMenu(title: L("視窗", "Window"))
+        winMenu.addItem(withTitle: L("關閉", "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        winMenu.addItem(withTitle: L("縮到最小", "Minimize"), action: #selector(NSWindow.miniaturize(_:)), keyEquivalent: "m")
         winItem.submenu = winMenu
         NSApp.mainMenu = main
     }
@@ -282,7 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 try p.run()
                 let data = errPipe.fileHandleForReading.readDataToEndOfFile()
                 p.waitUntilExit()
-                if p.terminationStatus != 0 { errText = String(data: data, encoding: .utf8) ?? "未知錯誤" }
+                if p.terminationStatus != 0 { errText = String(data: data, encoding: .utf8) ?? L("未知錯誤", "Unknown error") }
             } catch {
                 errText = error.localizedDescription
             }
@@ -299,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     self.web?.evaluateJavaScript("window.setRefreshing && window.setRefreshing(false)")
                     if let w = self.window, w.isVisible {
                         let a = NSAlert()
-                        a.messageText = "更新面板時出錯"
+                        a.messageText = L("更新面板時出錯", "Couldn’t refresh the dashboard")
                         a.informativeText = String(errText.suffix(800))
                         a.beginSheetModal(for: w)
                     }

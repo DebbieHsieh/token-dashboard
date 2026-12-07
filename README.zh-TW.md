@@ -6,6 +6,8 @@ Mac 選單列小工具，一眼看 Claude 與 Antigravity 的方案上限剩多�
 
 ![Token 用量面板（示範資料）](docs/screenshot.png)
 
+> 介面跟著 Mac 的系統語言：中文系統顯示繁體中文，其他語言顯示英文。所有截圖都是示範資料。
+
 ## 安裝
 1. 到 [最新版本](../../releases/latest) 下載 `TokenDashboard-v…-macOS.zip` 並解壓縮。
 2. 把 **Token 用量面板.app** 拖進「應用程式」資料夾。
@@ -21,6 +23,10 @@ Mac 選單列小工具，一眼看 Claude 與 Antigravity 的方案上限剩多�
 - **更新**：開啟時與每 15 分鐘自動更新；選單、⌘R、面板上的「↻ 重新整理」可手動更新。
 - **登入時自動開啟**：選單裡可開關。
 - **桌面小工具**（macOS 14 以上）：兩個小型（5 小時限制、本週上限）與一個同時顯示兩者的中型，App 每次更新時一起更新。見「[桌面小工具](#桌面小工具)」。
+
+![選單列（示範資料）](docs/menubar-zh.png)
+
+![桌面小工具（示範資料）](docs/widgets-zh.png)
 
 ## 資料來源
 | 資料 | 來源 |
@@ -78,6 +84,7 @@ python3 build_dashboard.py --no-claude  # 不查 Claude 上限
 - `dashboard_template.html`：面板版面
 - `build.sh`：編譯通用版（Apple 晶片＋Intel）、產生圖示、安裝與打包
 - `demo/make_demo.py`：用假資料產生示範面板（截圖用）
+- `demo/make_images.sh`：用示範資料畫小工具與選單列示意圖
 
 ## 授權
 [MIT](LICENSE)

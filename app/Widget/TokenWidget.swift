@@ -12,7 +12,8 @@ func dataDir() -> URL {
 
 struct Meter: Identifiable {
     let id = UUID()
-    let name: String       // 5 小時、每週
+    let window: String     // "5h" 或 "weekly"
+    var name: String { window == "5h" ? L("5 小時", "5-hour") : window == "weekly" ? L("每週", "Weekly") : window }
     let remain: Int        // 剩餘百分比
     let reset: String      // 重置倒數
     var low: Bool { remain <= 20 }
@@ -22,7 +23,7 @@ struct Provider: Identifiable {
     let id = UUID()
     let name: String       // Claude、Gemini
     let meters: [Meter]
-    func meter(_ name: String) -> Meter? { meters.first { $0.name == name } }
+    func meter(_ window: String) -> Meter? { meters.first { $0.window == window } }
 }
 
 struct Entry: TimelineEntry {
@@ -37,9 +38,8 @@ enum Load {
         func meters(_ g: LimitGroup) -> [Meter] {
             g.rows.map { r in
                 let used = Limits.effectiveUsed(r, at: now)
-                let reset = r.resetsAt.map { Limits.until($0, from: now) } ?? "尚未使用"
-                return Meter(name: r.name == "5 小時限制" ? "5 小時" : r.name == "每週上限" ? "每週" : r.name,
-                             remain: 100 - used, reset: reset)
+                let reset = r.resetsAt.map { Limits.until($0, from: now) } ?? L("尚未使用", "Not used yet")
+                return Meter(window: r.window, remain: 100 - used, reset: reset)
             }
         }
         var out: [Provider] = []
@@ -60,10 +60,10 @@ enum Load {
     }
 
     static let sample = Entry(date: Date(), providers: [
-        Provider(name: "Claude", meters: [Meter(name: "5 小時", remain: 66, reset: "3 小時 12 分後重置"),
-                                          Meter(name: "每週", remain: 42, reset: "2 天 5 小時後重置")]),
-        Provider(name: "Gemini", meters: [Meter(name: "5 小時", remain: 53, reset: "1 小時 40 分後重置"),
-                                          Meter(name: "每週", remain: 78, reset: "5 天 2 小時後重置")]),
+        Provider(name: "Claude", meters: [Meter(window: "5h", remain: 66, reset: L("3 小時 12 分後重置", "Resets in 3h 12m")),
+                                          Meter(window: "weekly", remain: 42, reset: L("2 天 5 小時後重置", "Resets in 2d 5h"))]),
+        Provider(name: "Gemini", meters: [Meter(window: "5h", remain: 53, reset: L("1 小時 40 分後重置", "Resets in 1h 40m")),
+                                          Meter(window: "weekly", remain: 78, reset: L("5 天 2 小時後重置", "Resets in 5d 2h"))]),
     ], readAt: Date())
 }
 
@@ -138,11 +138,11 @@ struct Ring: View {
 
 struct SmallView: View {
     let entry: Entry
-    let window: String   // "5 小時" 或 "每週"
+    let window: String   // "5h" 或 "weekly"
     func find(_ n: String) -> Provider? { entry.providers.first { $0.name == n } }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(window == "每週" ? "本週上限剩餘" : "5 小時限制剩餘").font(.caption).fontWeight(.semibold).lineLimit(1)
+            Text(window == "weekly" ? L("本週上限剩餘", "Weekly limit left") : L("5 小時限制剩餘", "5-hour limit left")).font(.caption).fontWeight(.semibold).lineLimit(1)
             HStack(spacing: 4) {
                 Ring(provider: find("Claude"), label: "Claude", window: window)
                 Ring(provider: find("Gemini"), label: "Gemini", window: window)
@@ -169,7 +169,7 @@ struct MediumView: View {
                                     HStack(spacing: 4) {
                                         Text(m.name).font(.caption2).foregroundStyle(.secondary)
                                         Spacer(minLength: 2)
-                                        Text(m.low ? "⚠️ 剩 \(m.remain)%" : "剩 \(m.remain)%")
+                                        Text((m.low ? "⚠️ " : "") + L("剩 \(m.remain)%", "\(m.remain)% left"))
                                             .font(.caption2).fontWeight(.medium).monospacedDigit()
                                     }
                                     .lineLimit(1)
@@ -191,7 +191,7 @@ struct MediumView: View {
 
 struct Empty: View {
     var body: some View {
-        Text("還沒有資料\n請打開 Token 用量面板按「重新整理」")
+        Text(L("還沒有資料\n請打開 Token 用量面板按「重新整理」", "No data yet.\nOpen Token Dashboard and click Refresh."))
             .font(.caption).foregroundStyle(.secondary)
     }
 }
@@ -200,7 +200,7 @@ struct Footer: View {
     let entry: Entry
     var body: some View {
         if let r = entry.readAt {
-            Text("更新於 \(r.formatted(.dateTime.hour().minute()))")
+            Text(L("更新於 ", "Updated ") + r.formatted(.dateTime.hour().minute().locale(Locale(identifier: L("zh-TW", "en-US")))))
                 .font(.system(size: 9)).foregroundStyle(.tertiary).lineLimit(1)
         }
     }
@@ -209,7 +209,7 @@ struct Footer: View {
 struct WidgetView: View {
     @Environment(\.widgetFamily) var family
     let entry: Entry
-    var window = "5 小時"
+    var window = "5h"
     var body: some View {
         Group {
             if family == .systemSmall { SmallView(entry: entry, window: window) } else { MediumView(entry: entry) }
@@ -229,9 +229,9 @@ struct TokenWidgets: WidgetBundle {
 // 小型：本週上限（中型本來就同時有 5 小時與每週）
 struct WeeklyWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "TokenWeekly", provider: TimelineSource()) { WidgetView(entry: $0, window: "每週") }
-            .configurationDisplayName("Token 用量 · 本週")
-            .description("Claude 與 Antigravity 本週上限剩多少。")
+        StaticConfiguration(kind: "TokenWeekly", provider: TimelineSource()) { WidgetView(entry: $0, window: "weekly") }
+            .configurationDisplayName(L("Token 用量 · 本週", "Token Usage · Weekly"))
+            .description(L("Claude 與 Antigravity 本週上限剩多少。", "How much of your Claude and Antigravity weekly limits is left."))
             .supportedFamilies([.systemSmall])
     }
 }
@@ -239,8 +239,8 @@ struct WeeklyWidget: Widget {
 struct TokenWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "TokenLimits", provider: TimelineSource()) { WidgetView(entry: $0) }
-            .configurationDisplayName("Token 用量")
-            .description("Claude 與 Antigravity 方案上限剩多少。")
+            .configurationDisplayName(L("Token 用量", "Token Usage"))
+            .description(L("Claude 與 Antigravity 方案上限剩多少。", "How much of your Claude and Antigravity plan limits is left."))
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

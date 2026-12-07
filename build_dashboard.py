@@ -6,7 +6,7 @@
       python3 build_dashboard.py --no-agy   （不查 Antigravity 配額）
 只讀取本機檔案，不會連網。
 """
-import glob, json, os, sqlite3, sys, datetime, webbrowser
+import glob, json, os, sqlite3, subprocess, sys, datetime, webbrowser
 
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -274,6 +274,19 @@ def collect_claude_limits():
     return {"readAt": datetime.datetime.now(datetime.timezone.utc).isoformat(), "plan": plan, "windows": windows}
 
 
+def system_lang():
+    """面板語言：環境變數 TOKEN_DASHBOARD_LANG，否則看 macOS 的第一偏好語言。"""
+    lang = os.environ.get("TOKEN_DASHBOARD_LANG")
+    if not lang:
+        try:
+            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"],
+                                 capture_output=True, text=True, timeout=5).stdout
+            lang = out.replace("(", "").strip().split("\n")[0].strip(' ",')
+        except Exception:
+            lang = ""
+    return "zh" if lang.lower().startswith("zh") else "en"
+
+
 def main():
     events = [e for e in collect_claude() + collect_antigravity() if e["ts"]]
     events.sort(key=lambda e: e["ts"])
@@ -291,6 +304,7 @@ def main():
             limits = None
     payload = {
         "generated": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
+        "lang": system_lang(),
         "events": events,
         "limits": limits,
         "agLimits": None if "--no-agy" in sys.argv else collect_antigravity_limits(),

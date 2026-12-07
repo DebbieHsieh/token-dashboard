@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Token 用量面板</title>
+<title>AI Token Dashboard</title>
 <style>
 :root{
   color-scheme:light;
@@ -88,16 +88,16 @@ table.fixed{table-layout:fixed}
 <div class="wrap">
   <header>
     <div>
-      <h1>AI Token 用量面板</h1>
+      <h1 data-en="AI Token Dashboard">AI Token 用量面板</h1>
       <div class="sub" id="sub"></div>
     </div>
     <div class="filters">
       <button class="refresh" id="refreshBtn" hidden>↻ 重新整理</button>
-      <div class="seg" id="range" role="group" aria-label="時間範圍">
-        <button data-v="7">7 天</button><button data-v="30" aria-pressed="true">30 天</button><button data-v="0">全部</button>
+      <div class="seg" id="range" role="group" aria-label="時間範圍" data-en-label="Time range">
+        <button data-v="7" data-en="7 days">7 天</button><button data-v="30" aria-pressed="true" data-en="30 days">30 天</button><button data-v="0" data-en="All">全部</button>
       </div>
-      <div class="seg" id="tool" role="group" aria-label="工具">
-        <button data-v="all" aria-pressed="true">全部</button><button data-v="claude">Claude</button><button data-v="antigravity">Antigravity</button>
+      <div class="seg" id="tool" role="group" aria-label="工具" data-en-label="Tool">
+        <button data-v="all" aria-pressed="true" data-en="All">全部</button><button data-v="claude">Claude</button><button data-v="antigravity">Antigravity</button>
       </div>
     </div>
   </header>
@@ -112,7 +112,7 @@ table.fixed{table-layout:fixed}
 
   <section class="card" id="agLimitsCard" style="margin-bottom:12px" hidden>
     <div class="card-head">
-      <h2>Antigravity 方案用量上限</h2>
+      <h2 data-en="Antigravity plan limits">Antigravity 方案用量上限</h2>
       <span class="sub" id="agLimitsRead"></span>
     </div>
     <div id="agLimits"></div>
@@ -122,7 +122,7 @@ table.fixed{table-layout:fixed}
 
   <section class="card">
     <div class="card-head">
-      <h2>每日 token 用量</h2>
+      <h2 data-en="Daily token usage">每日 token 用量</h2>
       <div style="display:flex;gap:16px;align-items:center">
         <div class="legend" id="legend"></div>
         <button class="linkbtn" id="toggleTable">表格檢視</button>
@@ -134,21 +134,21 @@ table.fixed{table-layout:fixed}
 
   <div class="grid2">
     <section class="card">
-      <div class="card-head"><h2>依模型</h2></div>
+      <div class="card-head"><h2 data-en="By model">依模型</h2></div>
       <div id="models"></div>
     </section>
     <section class="card">
-      <div class="card-head"><h2>token 組成</h2></div>
+      <div class="card-head"><h2 data-en="Token mix">token 組成</h2></div>
       <div id="mix"></div>
     </section>
   </div>
 
   <section class="card" style="margin-top:12px">
-    <div class="card-head"><h2>用量最多的對話</h2></div>
+    <div class="card-head"><h2 data-en="Top conversations">用量最多的對話</h2></div>
     <div id="sessions"></div>
   </section>
 
-  <p class="note">
+  <p class="note" data-en-html="Total = input + cache write + cache read + output. Cache reads are context sent to the model again and cost far less than normal input, so &ldquo;new tokens&rdquo; (excluding cache reads) are shown separately.<br>Sources: Claude Code transcripts (~/.claude/projects) and Antigravity's local conversation databases (~/.gemini/antigravity). Chats on claude.ai or in the Claude desktop app's chat leave no token records on your Mac, so they are not counted.">
     總用量 = 輸入 + 快取寫入 + 快取讀取 + 輸出。快取讀取是重複送進模型的上下文，計價遠低於一般輸入，所以另外列出「新 token」（不含快取讀取）。<br>
     資料來源：Claude Code 對話紀錄（~/.claude/projects）與 Antigravity 本機對話資料庫（~/.gemini/antigravity）。claude.ai 網頁版與 Claude 桌面版一般聊天不會在本機留下 token 紀錄，不包含在內。
   </p>
@@ -157,6 +157,17 @@ table.fixed{table-layout:fixed}
 
 <script>
 const DATA = /*__DATA__*/null;
+// 介面語言：網址 ?lang=、build_dashboard.py 依系統語言寫入的 DATA.lang、瀏覽器語言，依序決定
+const LANG = String(new URLSearchParams(location.search).get("lang") || (DATA && DATA.lang) || navigator.language || "en")
+  .toLowerCase().startsWith("zh") ? "zh" : "en";
+const T = (zh, en) => LANG === "zh" ? zh : en;
+const LOC = T("zh-TW", "en-US");
+if (LANG === "en"){
+  document.documentElement.lang = "en";
+  document.querySelectorAll("[data-en]").forEach(el => el.textContent = el.dataset.en);
+  document.querySelectorAll("[data-en-label]").forEach(el => el.setAttribute("aria-label", el.dataset.enLabel));
+  document.querySelectorAll("[data-en-html]").forEach(el => el.innerHTML = el.dataset.enHtml);
+} else document.title = "AI Token 用量面板";
 const SRC = {
   claude:{name:"Claude", color:"var(--series-1)"},
   antigravity:{name:"Antigravity", color:"var(--series-2)"}
@@ -192,15 +203,15 @@ function renderKpis(ev){
   const inTot = sum(ev,e=>e.input+e.cache_write+e.cache_read);
   const sessions = new Set(ev.map(e=>e.src+e.session)).size;
   const tiles = [
-    {label:"總用量", val:fmt(t), foot:`新 token ${fmt(f)} · ${full(ev.length)} 次請求`}
+    {label:T("總用量","Total"), val:fmt(t), foot:T(`新 token ${fmt(f)} · ${full(ev.length)} 次請求`, `${fmt(f)} new · ${full(ev.length)} requests`)}
   ];
   for (const s of ["claude","antigravity"]){
     const sub = ev.filter(e=>e.src===s);
     const st = sum(sub,total);
     tiles.push({label:SRC[s].name, dot:SRC[s].color, val:fmt(st),
-      foot: t ? `佔 ${Math.round(st/t*100)}% · 輸出 ${fmt(sum(sub,e=>e.output))}` : "—"});
+      foot: t ? T(`佔 ${Math.round(st/t*100)}% · 輸出 ${fmt(sum(sub,e=>e.output))}`, `${Math.round(st/t*100)}% of total · ${fmt(sum(sub,e=>e.output))} output`) : "—"});
   }
-  tiles.push({label:"快取命中率", val: inTot ? Math.round(cr/inTot*100)+"%" : "—", foot:`${sessions} 個對話`});
+  tiles.push({label:T("快取命中率","Cache hit rate"), val: inTot ? Math.round(cr/inTot*100)+"%" : "—", foot:T(`${sessions} 個對話`, `${sessions} conversations`)});
   $("#kpis").innerHTML = tiles.map(k => `<div class="card kpi">
     <div class="label">${k.dot?`<span class="dot" style="background:${k.dot}"></span>`:""}${k.label}</div>
     <div class="val">${k.val}</div><div class="foot">${k.foot}</div></div>`).join("");
@@ -225,7 +236,7 @@ function renderChart(ev){
   $("#legend").innerHTML = srcs.length > 1 ? srcs.map(s=>`<span><span class="dot" style="background:${SRC[s].color}"></span>${SRC[s].name}</span>`).join("") : "";
   const days = dailySeries(ev);
   const box = $("#chart");
-  if (!ev.length){ box.innerHTML = `<div class="empty">這段期間沒有用量紀錄</div>`; renderDailyTable(days, srcs); return; }
+  if (!ev.length){ box.innerHTML = `<div class="empty">${T("這段期間沒有用量紀錄","No usage in this period")}</div>`; renderDailyTable(days, srcs); return; }
   const W = box.clientWidth || 1000, H = 280, m = {l:44, r:8, t:8, b:26};
   const iw = W-m.l-m.r, ih = H-m.t-m.b;
   const max = niceMax(Math.max(...days.map(d => srcs.reduce((a,s)=>a+d[s],0))));
@@ -250,14 +261,14 @@ function renderChart(ev){
     });
     bars += `<rect class="hit" data-i="${i}" x="${m.l+bw*i}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent"/>`;
   });
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="每日 token 用量長條圖">${g}<g id="hl"></g>${bars}</svg>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${T("每日 token 用量長條圖","Daily token usage bar chart")}">${g}<g id="hl"></g>${bars}</svg>`;
   const tip = $("#tip"), hl = box.querySelector("#hl");
   box.querySelectorAll(".hit").forEach(r => {
     r.addEventListener("mousemove", ev2 => {
       const d = days[+r.dataset.i], tot = srcs.reduce((a,s)=>a+d[s],0);
       hl.innerHTML = `<rect x="${r.getAttribute("x")}" y="${m.t}" width="${bw}" height="${ih}" fill="var(--grid)" opacity=".7"/>`;
       tip.innerHTML = `<div class="t">${d.key}</div>` + srcs.map(s=>`<div class="r"><span><span class="dot" style="background:${SRC[s].color}"></span>${SRC[s].name}</span><b>${full(d[s])}</b></div>`).join("")
-        + (srcs.length>1?`<div class="r" style="margin-top:4px"><span>合計</span><b>${full(tot)}</b></div>`:"");
+        + (srcs.length>1?`<div class="r" style="margin-top:4px"><span>${T("合計","Total")}</span><b>${full(tot)}</b></div>`:"");
       tip.style.display = "block";
       const tw = tip.offsetWidth;
       tip.style.left = Math.min(ev2.clientX+14, innerWidth-tw-8)+"px"; tip.style.top = (ev2.clientY+14)+"px";
@@ -269,11 +280,11 @@ function renderChart(ev){
 
 function renderDailyTable(days, srcs){
   const rows = days.filter(d => srcs.some(s=>d[s])).reverse();
-  $("#dailyTable").innerHTML = rows.length ? `<table><thead><tr><th>日期</th>${srcs.map(s=>`<th class="n">${SRC[s].name}</th>`).join("")}<th class="n">合計</th></tr></thead><tbody>`
+  $("#dailyTable").innerHTML = rows.length ? `<table><thead><tr><th>${T("日期","Date")}</th>${srcs.map(s=>`<th class="n">${SRC[s].name}</th>`).join("")}<th class="n">${T("合計","Total")}</th></tr></thead><tbody>`
     + rows.map(d=>`<tr><td>${d.key}</td>${srcs.map(s=>`<td class="n">${full(d[s])}</td>`).join("")}<td class="n">${full(srcs.reduce((a,s)=>a+d[s],0))}</td></tr>`).join("")
-    + `</tbody></table>` : `<div class="empty">沒有資料</div>`;
+    + `</tbody></table>` : `<div class="empty">${T("沒有資料","No data")}</div>`;
   $("#chart").hidden = state.table; $("#dailyTable").hidden = !state.table;
-  $("#toggleTable").textContent = state.table ? "圖表檢視" : "表格檢視";
+  $("#toggleTable").textContent = state.table ? T("圖表檢視","Chart view") : T("表格檢視","Table view");
 }
 
 function renderModels(ev){
@@ -281,17 +292,17 @@ function renderModels(ev){
   for (const e of ev){ const k = e.src+"|"+e.model; (by[k] ||= {src:e.src, model:e.model, t:0, n:0}); by[k].t += total(e); by[k].n++; }
   const rows = Object.values(by).sort((a,b)=>b.t-a.t);
   const max = rows[0]?.t || 1;
-  $("#models").innerHTML = rows.length ? `<table class="fixed"><colgroup><col><col class="hide-xs" style="width:26%"><col style="width:64px"><col style="width:56px"></colgroup>
-    <thead><tr><th>模型</th><th class="hide-xs"></th><th class="n">token</th><th class="n">請求</th></tr></thead><tbody>`
+  $("#models").innerHTML = rows.length ? `<table class="fixed"><colgroup><col><col class="hide-xs" style="width:26%"><col style="width:64px"><col style="width:${T("56px","72px")}"></colgroup>
+    <thead><tr><th>${T("模型","Model")}</th><th class="hide-xs"></th><th class="n">token</th><th class="n">${T("請求","Requests")}</th></tr></thead><tbody>`
     + rows.map(r=>`<tr><td><div class="name-cell" title="${esc(r.model)}"><span class="dot" style="background:${SRC[r.src].color}"></span><span>${esc(r.model)}</span></div></td>
       <td class="hide-xs"><div class="bar"><i style="width:${r.t/max*100}%;background:${SRC[r.src].color}"></i></div></td>
-      <td class="n">${fmt(r.t)}</td><td class="n muted">${full(r.n)}</td></tr>`).join("") + `</tbody></table>` : `<div class="empty">沒有資料</div>`;
+      <td class="n">${fmt(r.t)}</td><td class="n muted">${full(r.n)}</td></tr>`).join("") + `</tbody></table>` : `<div class="empty">${T("沒有資料","No data")}</div>`;
 }
 
 function renderMix(ev){
   const srcs = activeSrcs();
-  const kinds = [["input","一般輸入"],["cache_write","快取寫入"],["cache_read","快取讀取"],["output","輸出"],["thinking","　其中思考"]];
-  $("#mix").innerHTML = `<table><thead><tr><th>類型</th>${srcs.map(s=>`<th class="n"><span style="display:inline-flex;align-items:center;gap:6px"><span class="dot" style="background:${SRC[s].color}"></span>${SRC[s].name}</span></th>`).join("")}</tr></thead><tbody>`
+  const kinds = [["input",T("一般輸入","Input")],["cache_write",T("快取寫入","Cache write")],["cache_read",T("快取讀取","Cache read")],["output",T("輸出","Output")],["thinking",T("　其中思考","　of which thinking")]];
+  $("#mix").innerHTML = `<table><thead><tr><th>${T("類型","Type")}</th>${srcs.map(s=>`<th class="n"><span style="display:inline-flex;align-items:center;gap:6px"><span class="dot" style="background:${SRC[s].color}"></span>${SRC[s].name}</span></th>`).join("")}</tr></thead><tbody>`
     + kinds.map(([k,label])=>`<tr><td class="${k==="thinking"?"muted":""}">${label}</td>${srcs.map(s=>{
         const sub = ev.filter(e=>e.src===s), v = sum(sub,e=>e[k]), t = sum(sub,total);
         const na = s==="antigravity" && k==="cache_write";
@@ -306,39 +317,39 @@ function renderSessions(ev){
   const rows = Object.values(by).sort((a,b)=>b.t-a.t).slice(0,10);
   const max = rows[0]?.t || 1;
   $("#sessions").innerHTML = rows.length ? `<table class="fixed"><colgroup><col><col class="hide-sm" style="width:22%"><col class="hide-sm" style="width:14%"><col style="width:64px"><col style="width:64px"></colgroup>
-    <thead><tr><th>對話</th><th class="hide-sm">位置</th><th class="hide-sm"></th><th class="n">token</th><th class="n">最後使用</th></tr></thead><tbody>`
-    + rows.map(r=>`<tr><td><div class="name-cell" title="${esc(r.title||"（未命名）")}"><span class="dot" style="background:${SRC[r.src].color}"></span><span>${esc(r.title||"（未命名）")}</span></div></td>
+    <thead><tr><th>${T("對話","Conversation")}</th><th class="hide-sm">${T("位置","Location")}</th><th class="hide-sm"></th><th class="n">token</th><th class="n">${T("最後使用","Last used")}</th></tr></thead><tbody>`
+    + rows.map(r=>`<tr><td><div class="name-cell" title="${esc(r.title||T("（未命名）","(untitled)"))}"><span class="dot" style="background:${SRC[r.src].color}"></span><span>${esc(r.title||T("（未命名）","(untitled)"))}</span></div></td>
       <td class="muted hide-sm"><div class="ellip">${esc(r.project)}</div></td>
       <td class="hide-sm"><div class="bar" style="min-width:0"><i style="width:${r.t/max*100}%;background:${SRC[r.src].color}"></i></div></td>
-      <td class="n">${fmt(r.t)}</td><td class="n muted">${dayKey(r.last).slice(5).replace("-","/")}</td></tr>`).join("") + `</tbody></table>` : `<div class="empty">沒有資料</div>`;
+      <td class="n">${fmt(r.t)}</td><td class="n muted">${dayKey(r.last).slice(5).replace("-","/")}</td></tr>`).join("") + `</tbody></table>` : `<div class="empty">${T("沒有資料","No data")}</div>`;
 }
 
 function until(iso){
   let ms = new Date(iso) - new Date();
   if (ms <= 0) return null;
   const d = Math.floor(ms/864e5), h = Math.floor(ms%864e5/36e5), m = Math.floor(ms%36e5/6e4);
-  return (d ? d+" 天 " : "") + (d||h ? h+" 小時 " : "") + m+" 分";
+  return T((d ? d+" 天 " : "") + (d||h ? h+" 小時 " : "") + m+" 分", (d ? d+"d " : "") + (d||h ? h+"h " : "") + m+"m");
 }
 function ago(iso){
   const m = Math.round((new Date() - new Date(iso))/6e4);
-  return m < 1 ? "剛剛" : m < 60 ? m+" 分鐘前" : m < 1440 ? Math.round(m/60)+" 小時前" : Math.round(m/1440)+" 天前";
+  return m < 1 ? T("剛剛","just now") : m < 60 ? T(m+" 分鐘前", m+" min ago") : m < 1440 ? T(Math.round(m/60)+" 小時前", Math.round(m/60)+" h ago") : T(Math.round(m/1440)+" 天前", Math.round(m/1440)+" days ago");
 }
-const LIM_NAMES = {"5-hour limit":"5 小時限制","Weekly · all models":"每週上限（所有模型）"};
+const LIM_NAMES = LANG === "zh" ? {"5-hour limit":"5 小時限制","Weekly · all models":"每週上限（所有模型）"} : {};
 function renderLimits(){
   const L = DATA.limits; if (!L || !L.windows) return;
   $("#limitsCard").hidden = false;
-  $("#limitsTitle").textContent = `Claude 方案用量上限${L.plan ? "（"+L.plan+"）" : ""}`;
-  $("#limitsRead").textContent = `讀取於 ${new Date(L.readAt).toLocaleString("zh-TW",{hour12:false,month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}（${ago(L.readAt)}）`;
+  $("#limitsTitle").textContent = T(`Claude 方案用量上限${L.plan ? "（"+L.plan+"）" : ""}`, `Claude plan limits${L.plan ? " ("+L.plan+")" : ""}`);
+  $("#limitsRead").textContent = T("讀取於 ","Read ") + `${new Date(L.readAt).toLocaleString(LOC,{hour12:false,month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}${T("（"+ago(L.readAt)+"）"," ("+ago(L.readAt)+")")}`;
   $("#limits").innerHTML = L.windows.map(w => {
-    const name = LIM_NAMES[w.label] || w.label.replace(/^Weekly · /,"每週 · ");
+    const name = LIM_NAMES[w.label] || (LANG === "zh" ? w.label.replace(/^Weekly · /,"每週 · ") : w.label);
     const left = until(w.resetsAt);
     const used = left ? w.percentUsed : 0, remain = 100 - used, warn = used >= 80;
-    const when = new Date(w.resetsAt).toLocaleString("zh-TW",{hour12:false,weekday:"short",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+    const when = new Date(w.resetsAt).toLocaleString(LOC,{hour12:false,weekday:"short",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
     return `<div class="lim${warn?" warn":""}">
-      <div class="row"><span class="name">${esc(name)}</span>${warn?'<span class="badge">⚠️ 快用完了</span>':""}</div>
-      <div class="left">剩 ${remain}%<small>已用 ${used}%</small></div>
-      <div class="meter" role="meter" aria-valuenow="${used}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(name)}已用"><i style="width:${used}%"></i></div>
-      <div class="foot"><span>${left ? "還有 "+left+"重置" : "已重置（重新讀取可更新）"}</span><span>${when}</span></div>
+      <div class="row"><span class="name">${esc(name)}</span>${warn?`<span class="badge">⚠️ ${T("快用完了","Almost out")}</span>`:""}</div>
+      <div class="left">${T("剩","")} ${remain}%${T("","&nbsp;left")}<small>${T("已用","used")} ${used}%</small></div>
+      <div class="meter" role="meter" aria-valuenow="${used}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(name)} ${T("已用","used")}"><i style="width:${used}%"></i></div>
+      <div class="foot"><span>${left ? T("還有 "+left+"重置", "Resets in "+left) : T("已重置（重新讀取可更新）","Reset (refresh to update)")}</span><span>${when}</span></div>
     </div>`;
   }).join("");
 }
@@ -347,24 +358,24 @@ function limitTile(name, used, resetsAt, unusedNote){
   const left = resetsAt ? until(resetsAt) : null;
   if (resetsAt && !left) used = 0;
   const remain = 100 - used, warn = used >= 80;
-  const when = resetsAt ? new Date(resetsAt).toLocaleString("zh-TW",{hour12:false,weekday:"short",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "";
-  const foot = !resetsAt ? (unusedNote || "尚未使用") : left ? "還有 "+left+"重置" : "已重置（重新讀取可更新）";
+  const when = resetsAt ? new Date(resetsAt).toLocaleString(LOC,{hour12:false,weekday:"short",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "";
+  const foot = !resetsAt ? (unusedNote || T("尚未使用","Not used yet")) : left ? T("還有 "+left+"重置", "Resets in "+left) : T("已重置（重新讀取可更新）","Reset (refresh to update)");
   return `<div class="lim${warn?" warn":""}">
-    <div class="row"><span class="name">${esc(name)}</span>${warn?'<span class="badge">⚠️ 快用完了</span>':""}</div>
-    <div class="left">剩 ${remain}%<small>已用 ${used}%</small></div>
-    <div class="meter" role="meter" aria-valuenow="${used}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(name)}已用"><i style="width:${used}%"></i></div>
+    <div class="row"><span class="name">${esc(name)}</span>${warn?`<span class="badge">⚠️ ${T("快用完了","Almost out")}</span>`:""}</div>
+    <div class="left">${T("剩","")} ${remain}%${T("","&nbsp;left")}<small>${T("已用","used")} ${used}%</small></div>
+    <div class="meter" role="meter" aria-valuenow="${used}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(name)} ${T("已用","used")}"><i style="width:${used}%"></i></div>
     <div class="foot"><span>${foot}</span><span>${when}</span></div>
   </div>`;
 }
-const AG_GROUPS = {"Gemini Models":"Gemini 模型","Claude and GPT models":"Claude 與 GPT 模型"};
+const AG_GROUPS = LANG === "zh" ? {"Gemini Models":"Gemini 模型","Claude and GPT models":"Claude 與 GPT 模型"} : {};
 function renderAgLimits(){
   const L = DATA.agLimits; if (!L || !L.groups || !L.groups.length) return;
   $("#agLimitsCard").hidden = false;
-  $("#agLimitsRead").textContent = `讀取於 ${new Date(L.readAt).toLocaleString("zh-TW",{hour12:false,month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}（${ago(L.readAt)}）`;
+  $("#agLimitsRead").textContent = T("讀取於 ","Read ") + `${new Date(L.readAt).toLocaleString(LOC,{hour12:false,month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}${T("（"+ago(L.readAt)+"）"," ("+ago(L.readAt)+")")}`;
   const order = {"5h":0, weekly:1};
   $("#agLimits").innerHTML = L.groups.map(g => `<div class="ag-group"><h3>${esc(AG_GROUPS[g.name] || g.name)}</h3><div class="limits">`
     + [...g.buckets].sort((a,b)=>(order[a.window]??9)-(order[b.window]??9))
-        .map(b => limitTile(b.window==="5h" ? "5 小時限制" : b.window==="weekly" ? "每週上限" : b.window, b.percentUsed, b.resetsAt)).join("")
+        .map(b => limitTile(b.window==="5h" ? T("5 小時限制","5-hour limit") : b.window==="weekly" ? T("每週上限","Weekly limit") : b.window, b.percentUsed, b.resetsAt)).join("")
     + `</div></div>`).join("");
 }
 
@@ -382,24 +393,19 @@ function bindSeg(id, key, cast){
 bindSeg("#range","range",Number); bindSeg("#tool","tool",String);
 $("#toggleTable").addEventListener("click", () => { state.table = !state.table; render(); });
 addEventListener("resize", () => renderChart(filtered()));
-$("#sub").textContent = `更新於 ${new Date(DATA.generated).toLocaleString("zh-TW",{hour12:false})} · 重新執行 build_dashboard.py 可更新`;
+const updated = new Date(DATA.generated).toLocaleString(LOC,{hour12:false});
+$("#sub").textContent = T(`更新於 ${updated} · 重新執行 build_dashboard.py 可更新`, `Updated ${updated} · run build_dashboard.py again to update`);
 // 在小 App 裡才顯示「重新整理」按鈕：按下後由 App 重新讀取所有用量
 const refreshHandler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.refresh;
-window.setRefreshing = on => { const b = $("#refreshBtn"); b.disabled = on; b.textContent = on ? "更新中…" : "↻ 重新整理"; };
+window.setRefreshing = on => { const b = $("#refreshBtn"); b.disabled = on; b.textContent = on ? T("更新中…","Updating…") : T("↻ 重新整理","↻ Refresh"); };
 if (refreshHandler){
   $("#refreshBtn").hidden = false;
-  $("#sub").textContent = `更新於 ${new Date(DATA.generated).toLocaleString("zh-TW",{hour12:false})} · 每 15 分鐘自動更新`;
+  setRefreshing(false);
+  $("#sub").textContent = T(`更新於 ${updated} · 每 15 分鐘自動更新`, `Updated ${updated} · refreshes every 15 minutes`);
   $("#refreshBtn").addEventListener("click", () => { setRefreshing(true); refreshHandler.postMessage("refresh"); });
 }
-renderLimits(); renderAgLimits(); setInterval(() => { // 在小 App 裡才顯示「重新整理」按鈕：按下後由 App 重新讀取所有用量
-const refreshHandler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.refresh;
-window.setRefreshing = on => { const b = $("#refreshBtn"); b.disabled = on; b.textContent = on ? "更新中…" : "↻ 重新整理"; };
-if (refreshHandler){
-  $("#refreshBtn").hidden = false;
-  $("#sub").textContent = `更新於 ${new Date(DATA.generated).toLocaleString("zh-TW",{hour12:false})} · 每 15 分鐘自動更新`;
-  $("#refreshBtn").addEventListener("click", () => { setRefreshing(true); refreshHandler.postMessage("refresh"); });
-}
-renderLimits(); renderAgLimits(); }, 60000);
+renderLimits(); renderAgLimits();
+setInterval(() => { renderLimits(); renderAgLimits(); }, 60000);  // 每分鐘更新重置倒數
 render();
 </script>
 </body>

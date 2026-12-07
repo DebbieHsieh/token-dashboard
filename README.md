@@ -4,16 +4,20 @@
 
 A small Mac menu bar app that shows how much of your **Claude** and **Google Antigravity** plan limits you have left, plus a full dashboard of your token usage. Everything is read on your own Mac. Nothing is uploaded.
 
-![Token Dashboard (demo data)](docs/screenshot.png)
+![Token Dashboard (demo data)](docs/screenshot-en.png)
 
-> The interface is in Traditional Chinese. The screenshot uses demo data.
+> The interface follows your Mac's language: Traditional Chinese on a Chinese system, English everywhere else. All screenshots use demo data.
 
 ## Features
-- **Menu bar**: always shows `C 66%  G 53%`, the share of the 5-hour limit left for Claude and Antigravity's Gemini models. Choose 5-hour, weekly or both under **選單列顯示** in the menu. It turns orange at 20% or less. Click it to see all limits (5-hour and weekly) with reset countdowns.
+- **Menu bar**: always shows `C 66%  G 53%`, the share of the 5-hour limit left for Claude and Antigravity's Gemini models. Choose the 5-hour limit, the weekly limit or both under **Show in Menu Bar** in the menu. It turns orange at 20% or less. Click it to see all limits (5-hour and weekly) with reset countdowns.
 - **Full dashboard**: daily token chart, usage by model, token mix (input, cache, output, thinking) and your heaviest conversations. Filter by 7 days, 30 days or all time, and by tool.
 - **Refresh**: on launch and every 15 minutes, or any time from the menu, ⌘R or the refresh button.
 - **Open at login**: toggle it from the menu.
 - **Desktop widget** (macOS 14 or later): two small widgets (5-hour limit and weekly limit) and a medium one with both. It updates whenever the app refreshes. See [Desktop widget](#desktop-widget).
+
+![Menu bar (demo data)](docs/menubar-en.png)
+
+![Desktop widgets (demo data)](docs/widgets-en.png)
 
 ## Install
 1. Download `TokenDashboard-v…-macOS.zip` from the [latest release](../../releases/latest) and unzip it.
@@ -22,7 +26,7 @@ A small Mac menu bar app that shows how much of your **Claude** and **Google Ant
    - Double-click the app, then click **Done** on the warning.
    - Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to the Token 用量面板 message, then confirm.
    - You only need to do this once.
-4. Install the official command line tools it reads limits from (see Requirements), then click **重新整理** (Refresh).
+4. Install the official command line tools it reads limits from (see Requirements), then click **Refresh**.
 
 ## Requirements
 - macOS 13 or later, Apple silicon or Intel
@@ -80,6 +84,7 @@ python3 build_dashboard.py --no-claude  # skip Claude limits
 - `dashboard_template.html`: dashboard layout
 - `build.sh`: compiles a universal binary, makes the icon, installs and zips
 - `demo/make_demo.py`: builds a demo dashboard with fake data for screenshots
+- `demo/make_images.sh`: draws the widget and menu bar images with demo data
 
 ## License
 [MIT](LICENSE)

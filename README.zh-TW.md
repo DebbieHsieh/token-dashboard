@@ -16,10 +16,11 @@ Mac 選單列小工具，一眼看 Claude 與 Antigravity 的方案上限剩多�
 4. 安裝下面「需求」裡的官方命令列工具，再按「重新整理」。
 
 ## 功能
-- **選單列**：常駐顯示 `C 75%  G 57%`（Claude、Antigravity Gemini 的 5 小時限制剩餘），剩 20% 以下變橘色。點開看四組上限（5 小時、每週）與重置倒數。
+- **選單列**：常駐顯示 `C 75%  G 57%`（Claude、Antigravity Gemini 的 5 小時限制剩餘），可在選單的「選單列顯示」改成本週上限或兩個都顯示，剩 20% 以下變橘色。點開看四組上限（5 小時、每週）與重置倒數。
 - **完整面板**：每日 token 長條圖、依模型、token 組成、用量最多的對話；可切 7 天、30 天、全部。
 - **更新**：開啟時與每 15 分鐘自動更新；選單、⌘R、面板上的「↻ 重新整理」可手動更新。
 - **登入時自動開啟**：選單裡可開關。
+- **桌面小工具**（macOS 14 以上）：兩個小型（5 小時限制、本週上限）與一個同時顯示兩者的中型，App 每次更新時一起更新。見「[桌面小工具](#桌面小工具)」。
 
 ## 資料來源
 | 資料 | 來源 |
@@ -45,6 +46,16 @@ Mac 選單列小工具，一眼看 Claude 與 Antigravity 的方案上限剩多�
 
 兩個工具都可以不裝，沒裝的那一個就不顯示上限。
 
+## 桌面小工具
+macOS 只會載入有 Apple 開發者憑證簽名的小工具，所以要自己編譯才有小工具；Releases 下載的版本沒有簽名，看不到小工具。
+
+1. 安裝 Xcode，打開一次，到「Xcode › Settings › Accounts」登入 Apple ID（免費帳號即可）。
+2. 同一頁按「Manage Certificates…」，再按「＋ › Apple Development」。
+3. 執行 `bash build.sh`，會自動用這張憑證簽名。
+4. 桌面按右鍵 ›「編輯小工具」，搜尋「Token」，拖到桌面。
+
+如果簽名時出現 `unable to build chain to self-signed root`，把 Apple 的 [WWDR G3 中繼憑證](https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer) 加進「登入」鑰匙圈即可。
+
 ## 從原始碼編譯
 ```bash
 bash build.sh          # 編譯並安裝到 ~/Applications
@@ -61,6 +72,8 @@ python3 build_dashboard.py --no-claude  # 不查 Claude 上限
 
 ## 檔案
 - `app/TokenDashboard.swift`：選單列與視窗（Swift ＋ WKWebView）
+- `app/Limits.swift`：讀上限檔案，App 與小工具共用
+- `app/Widget/`：桌面小工具（WidgetKit ＋ SwiftUI）
 - `build_dashboard.py`：讀取用量與上限，產生面板
 - `dashboard_template.html`：面板版面
 - `build.sh`：編譯通用版（Apple 晶片＋Intel）、產生圖示、安裝與打包

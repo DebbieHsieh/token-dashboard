@@ -9,10 +9,11 @@ A small Mac menu bar app that shows how much of your **Claude** and **Google Ant
 > The interface is in Traditional Chinese. The screenshot uses demo data.
 
 ## Features
-- **Menu bar**: always shows `C 66%  G 53%`, the share of the 5-hour limit left for Claude and Antigravity's Gemini models. It turns orange at 20% or less. Click it to see all limits (5-hour and weekly) with reset countdowns.
+- **Menu bar**: always shows `C 66%  G 53%`, the share of the 5-hour limit left for Claude and Antigravity's Gemini models. Choose 5-hour, weekly or both under **選單列顯示** in the menu. It turns orange at 20% or less. Click it to see all limits (5-hour and weekly) with reset countdowns.
 - **Full dashboard**: daily token chart, usage by model, token mix (input, cache, output, thinking) and your heaviest conversations. Filter by 7 days, 30 days or all time, and by tool.
 - **Refresh**: on launch and every 15 minutes, or any time from the menu, ⌘R or the refresh button.
 - **Open at login**: toggle it from the menu.
+- **Desktop widget** (macOS 14 or later): two small widgets (5-hour limit and weekly limit) and a medium one with both. It updates whenever the app refreshes. See [Desktop widget](#desktop-widget).
 
 ## Install
 1. Download `TokenDashboard-v…-macOS.zip` from the [latest release](../../releases/latest) and unzip it.
@@ -47,6 +48,16 @@ The app never reads keys or login credentials and never calls the Anthropic or G
 - **Local records only**: chats on claude.ai or in the Claude desktop app's chat leave no token records on your Mac, so they are not counted.
 - Please do not use your Antigravity or Claude login credentials in third-party tools. It breaks both services' terms. This project deliberately does not.
 
+## Desktop widget
+macOS only loads widgets signed with an Apple developer certificate, so the widget only works when you build the app yourself. The Releases download is not signed and shows no widget.
+
+1. Install Xcode, open it once and sign in with your Apple ID in **Xcode › Settings › Accounts**. A free account works.
+2. In the same place, click **Manage Certificates…**, then **+ › Apple Development**.
+3. Run `bash build.sh`. It picks up the certificate automatically.
+4. Right-click the desktop, choose **Edit Widgets**, search for **Token** and drag it onto the desktop.
+
+If signing fails with `unable to build chain to self-signed root`, add Apple's [WWDR G3 intermediate certificate](https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer) to your login keychain.
+
 ## Build from source
 ```bash
 bash build.sh          # build and install to ~/Applications
@@ -63,6 +74,8 @@ python3 build_dashboard.py --no-claude  # skip Claude limits
 
 ## Files
 - `app/TokenDashboard.swift`: menu bar item and dashboard window (Swift and WKWebView)
+- `app/Limits.swift`: reads the limit files, shared by the app and the widget
+- `app/Widget/`: desktop widget (WidgetKit and SwiftUI)
 - `build_dashboard.py`: reads usage and limits, builds the dashboard
 - `dashboard_template.html`: dashboard layout
 - `build.sh`: compiles a universal binary, makes the icon, installs and zips

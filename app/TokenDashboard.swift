@@ -5,70 +5,7 @@
 import Cocoa
 import WebKit
 import ServiceManagement
-
-// MARK: - 讀 build_dashboard.py 寫出的上限 JSON
-
-struct LimitRow { let name: String; let used: Int; let resetsAt: Date? }
-struct LimitGroup { let title: String; let rows: [LimitRow] }
-
-enum Limits {
-    static let iso: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
-    }()
-    static let isoPlain = ISO8601DateFormatter()
-    static func date(_ v: Any?) -> Date? {
-        guard let s = v as? String, !s.isEmpty else { return nil }
-        return iso.date(from: s) ?? isoPlain.date(from: s)
-    }
-    static func json(_ url: URL) -> [String: Any]? {
-        guard let d = try? Data(contentsOf: url) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
-    }
-    /// 已過重置時間的上限視為 0% 已用
-    static func effectiveUsed(_ r: LimitRow) -> Int {
-        if let t = r.resetsAt, t < Date() { return 0 }
-        return r.used
-    }
-
-    static func claude(_ dir: URL) -> LimitGroup? {
-        guard let j = json(dir.appendingPathComponent("limits.json")),
-              let ws = j["windows"] as? [[String: Any]] else { return nil }
-        let names = ["5-hour limit": "5 小時限制", "Weekly · all models": "每週上限"]
-        let rows = ws.map { w -> LimitRow in
-            let label = w["label"] as? String ?? ""
-            return LimitRow(name: names[label] ?? label, used: w["percentUsed"] as? Int ?? 0, resetsAt: date(w["resetsAt"]))
-        }
-        let plan = (j["plan"] as? String).map { "（\($0)）" } ?? ""
-        return LimitGroup(title: "Claude\(plan)", rows: rows)
-    }
-
-    static func antigravity(_ dir: URL) -> [LimitGroup] {
-        guard let j = json(dir.appendingPathComponent("ag_limits.json")),
-              let gs = j["groups"] as? [[String: Any]] else { return [] }
-        let groupNames = ["Gemini Models": "Antigravity · Gemini", "Claude and GPT models": "Antigravity · Claude 與 GPT"]
-        return gs.map { g in
-            let name = g["name"] as? String ?? ""
-            let buckets = (g["buckets"] as? [[String: Any]] ?? []).sorted {
-                ($0["window"] as? String ?? "") == "5h" && ($1["window"] as? String ?? "") != "5h"
-            }
-            let rows = buckets.map { b -> LimitRow in
-                let w = b["window"] as? String ?? ""
-                return LimitRow(name: w == "5h" ? "5 小時限制" : w == "weekly" ? "每週上限" : w,
-                                used: b["percentUsed"] as? Int ?? 0, resetsAt: date(b["resetsAt"]))
-            }
-            return LimitGroup(title: groupNames[name] ?? "Antigravity · \(name)", rows: rows)
-        }
-    }
-
-    static func until(_ d: Date) -> String {
-        let s = Int(d.timeIntervalSinceNow)
-        if s <= 0 { return "已重置" }
-        let days = s / 86400, h = s % 86400 / 3600, m = s % 3600 / 60
-        if days > 0 { return "\(days) 天 \(h) 小時後重置" }
-        if h > 0 { return "\(h) 小時 \(m) 分後重置" }
-        return "\(m) 分後重置"
-    }
-}
+import WidgetKit
 
 // MARK: - App
 
@@ -120,14 +57,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // MARK: 選單列
 
+    // 選單列要顯示哪個上限：5h、weekly 或 both（記在使用者偏好設定裡）
+    var barMode: String {
+        get { UserDefaults.standard.string(forKey: "barMode") ?? "5h" }
+        set { UserDefaults.standard.set(newValue, forKey: "barMode"); updateStatusTitle() }
+    }
+
     func updateStatusTitle() {
         guard let button = statusItem.button else { return }
         let claude = Limits.claude(dataDir)
         let gemini = Limits.antigravity(dataDir).first { $0.title.contains("Gemini") }
+        func remain(_ g: LimitGroup?, _ name: String) -> Int? {
+            g?.rows.first(where: { $0.name == name }).map { 100 - Limits.effectiveUsed($0) }
+        }
         func left(_ g: LimitGroup?) -> (String, Bool) {
-            guard let r = g?.rows.first(where: { $0.name == "5 小時限制" }) else { return ("–", false) }
-            let remain = 100 - Limits.effectiveUsed(r)
-            return ("\(remain)%", remain <= 20)
+            let names = barMode == "weekly" ? ["每週上限"] : barMode == "both" ? ["5 小時限制", "每週上限"] : ["5 小時限制"]
+            let vals = names.map { remain(g, $0) }
+            if vals.allSatisfy({ $0 == nil }) { return ("–", false) }
+            let text = vals.map { $0.map(String.init) ?? "–" }.joined(separator: "/") + "%"
+            return (text, vals.contains { ($0 ?? 100) <= 20 })
         }
         let (c, cLow) = left(claude), (g, gLow) = left(gemini)
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
@@ -142,7 +90,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         add("C ", label: true); add(c, warn: cLow); add("  G ", label: true); add(g, warn: gLow)
         if running { add("  ↻", label: true) }
         button.attributedTitle = text
-        button.toolTip = "5 小時限制剩餘：C = Claude，G = Antigravity Gemini"
+        let what = barMode == "weekly" ? "本週上限剩餘" : barMode == "both" ? "5 小時限制／本週上限剩餘" : "5 小時限制剩餘"
+        button.toolTip = "\(what)：C = Claude，G = Antigravity Gemini"
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -169,6 +118,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         menu.addItem(item(running ? "更新中…" : "重新整理", #selector(refresh), "r", enabled: !running))
         menu.addItem(item("打開完整面板", #selector(showWindow), "d"))
         menu.addItem(.separator())
+        let barItem = NSMenuItem(title: "選單列顯示", action: nil, keyEquivalent: "")
+        let barMenu = NSMenu()
+        for (mode, title) in [("5h", "5 小時限制"), ("weekly", "本週上限"), ("both", "兩個都顯示")] {
+            let i = item(title, #selector(setBarMode(_:)), "")
+            i.representedObject = mode
+            i.state = barMode == mode ? .on : .off
+            barMenu.addItem(i)
+        }
+        barItem.submenu = barMenu
+        menu.addItem(barItem)
         let login = item("登入時自動開啟", #selector(toggleLogin), "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
@@ -198,6 +157,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let i = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: key)
         i.target = action == #selector(NSApplication.terminate(_:)) ? NSApp : self
         return i
+    }
+
+    @objc func setBarMode(_ sender: NSMenuItem) {
+        if let mode = sender.representedObject as? String { barMode = mode }
     }
 
     @objc func toggleLogin() {
@@ -329,6 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self.spinner?.stopAnimation(nil)
                 self.refreshButton?.isEnabled = true
                 self.updateStatusTitle()
+                WidgetCenter.shared.reloadAllTimelines()  // 桌面小工具跟著更新
                 if errText.isEmpty {
                     self.load()
                 } else {
@@ -360,8 +324,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 }
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)  // 不佔 Dock，只在選單列
-app.run()
+@main
+enum Main {
+    static let delegate = AppDelegate()
+    static func main() {
+        let app = NSApplication.shared
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)  // 不佔 Dock，只在選單列
+        app.run()
+    }
+}

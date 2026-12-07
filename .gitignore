@@ -1,0 +1,8 @@
+# 產生出來的檔案（含個人用量資料，不上傳）
+token-dashboard.html
+limits.json
+ag_limits.json
+app/TokenDashboard
+.DS_Store
+__pycache__/
+.claude/
